@@ -28,10 +28,33 @@ jobs:
 
       - name: Build package
         run: python -m build
-
-      - name: Publish to GitLab
+      - name: Test upload to GitLab
         env:
           TWINE_USERNAME: ${{ secrets.TWINE_USERNAME }}
           TWINE_PASSWORD: ${{ secrets.TWINE_PASSWORD }}
           TWINE_REPOSITORY_URL: ${{ secrets.TWINE_REPOSITORY_URL }}
-        run: python -m twine upload dist/*
+        run: |
+          for key in TWINE_USERNAME TWINE_PASSWORD TWINE_REPOSITORY_URL; do
+            if [ -z "${!key}" ]; then
+              echo "$key is EMPTY"
+              exit 1
+            fi
+            echo "$key is SET"
+          done
+
+          FILE=$(find dist -name '*.whl' -print -quit)
+
+          curl -i --fail-with-body \
+            -u "$TWINE_USERNAME:$TWINE_PASSWORD" \
+            -F "content=@${FILE}" \
+            -F "name=django-mobile" \
+            -F "version=0.7.3+profbit.1" \
+            -F "sha256_digest=$(sha256sum "$FILE" | cut -d ' ' -f1)" \
+            "$TWINE_REPOSITORY_URL"
+            
+      # - name: Publish to GitLab
+      #   env:
+      #     TWINE_USERNAME: ${{ secrets.TWINE_USERNAME }}
+      #     TWINE_PASSWORD: ${{ secrets.TWINE_PASSWORD }}
+      #     TWINE_REPOSITORY_URL: ${{ secrets.TWINE_REPOSITORY_URL }}
+      #   run: python -m twine upload dist/*
